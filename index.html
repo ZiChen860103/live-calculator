@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
@@ -33,7 +34,6 @@
       text-align: center;
       margin-bottom: 30px;
       font-size: 28px;
-      color: #ffffff;
     }
 
     .card {
@@ -51,6 +51,7 @@
     }
 
     input {
+      box-sizing: border-box;
       width: 100%;
       padding: 12px;
       border-radius: 6px;
@@ -58,6 +59,11 @@
       background-color: var(--input-bg);
       color: var(--text-color);
       font-size: 16px;
+    }
+
+    input:focus {
+      outline: 1px solid var(--accent);
+      border-color: var(--accent);
     }
 
     button {
@@ -70,7 +76,6 @@
       background-color: var(--accent);
       color: white;
       cursor: pointer;
-      transition: background-color 0.3s ease;
     }
 
     button:hover {
@@ -97,6 +102,14 @@
       padding: 10px;
       margin-bottom: 8px;
       border-radius: 6px;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .hint {
+      color: #999;
+      font-size: 12px;
+      margin-top: 5px;
     }
 
     @media (max-width: 600px) {
@@ -110,24 +123,31 @@
     }
   </style>
 </head>
+
 <body>
   <div class="container">
     <h1>直播計算器</h1>
+
     <div class="card">
+
       <label>成本（台幣）</label>
-      <input id="costTWD" type="text"/>
+      <input id="costTWD" type="text" placeholder="例如：100+50" />
 
       <label>毛利率（%）</label>
-      <input id="marginRate" type="number" />
+      <input id="marginRate" type="text" placeholder="例如：35" />
 
       <label>售價（台幣）</label>
-      <input id="priceTWD" type="number" />
+      <input id="priceTWD" type="text" placeholder="例如：500*1.2" />
 
       <label>售價（新幣）</label>
-      <input id="priceSGD" type="number" />
+      <input id="priceSGD" type="text" placeholder="例如：100/2" />
 
       <label>售價（馬幣）</label>
-      <input id="priceMYR" type="number" />
+      <input id="priceMYR" type="text" placeholder="例如：(100+50)*2" />
+
+      <div class="hint">
+        支援公式：+、-、*、/、括號、小數
+      </div>
 
       <label>新幣換台幣匯率</label>
       <input id="rateSGD" type="number" value="24" />
@@ -141,6 +161,7 @@
         <button onclick="clearInputs()">清空</button>
         <button onclick="clearRecords()">清除計算記錄</button>
       </div>
+
     </div>
 
     <div class="record" id="records"></div>
@@ -156,61 +177,253 @@
     const rateMYRInput = document.getElementById("rateMYR");
     const records = document.getElementById("records");
 
-    function safeEval(expr) {
+    // 安全數學公式解析器
+    function safeEval(expression) {
+      if (!expression.trim()) return NaN;
+
+      const expr = expression.replace(/\s/g, "");
+
+      // 只允許數字、小數點、運算符及括號
+      if (!/^[0-9+\-*/().]+$/.test(expr)) {
+        return NaN;
+      }
+
+      let position = 0;
+
+      function parseExpression() {
+        let value = parseTerm();
+
+        while (position < expr.length) {
+          const op = expr[position];
+
+          if (op !== "+" && op !== "-") break;
+
+          position++;
+          const right = parseTerm();
+
+          value = op === "+"
+            ? value + right
+            : value - right;
+        }
+
+        return value;
+      }
+
+      function parseTerm() {
+        let value = parseUnary();
+
+        while (position < expr.length) {
+          const op = expr[position];
+
+          if (op !== "*" && op !== "/") break;
+
+          position++;
+          const right = parseUnary();
+
+          if (op === "/" && right === 0) {
+            throw new Error("除數不可為 0");
+          }
+
+          value = op === "*"
+            ? value * right
+            : value / right;
+        }
+
+        return value;
+      }
+
+      function parseUnary() {
+        if (expr[position] === "+") {
+          position++;
+          return parseUnary();
+        }
+
+        if (expr[position] === "-") {
+          position++;
+          return -parseUnary();
+        }
+
+        return parsePrimary();
+      }
+
+      function parsePrimary() {
+        if (expr[position] === "(") {
+          position++;
+          const value = parseExpression();
+
+          if (expr[position] !== ")") {
+            throw new Error("括號不完整");
+          }
+
+          position++;
+          return value;
+        }
+
+        const start = position;
+
+        while (
+          position < expr.length &&
+          /[0-9.]/.test(expr[position])
+        ) {
+          position++;
+        }
+
+        if (start === position) {
+          throw new Error("公式格式錯誤");
+        }
+
+        const number = expr.slice(start, position);
+
+        if (!/^(?:\d+\.?\d*|\.\d+)$/.test(number)) {
+          throw new Error("數字格式錯誤");
+        }
+
+        return Number(number);
+      }
+
       try {
-        return Function('"use strict";return (' + expr + ')')();
-      } catch (e) {
+        const result = parseExpression();
+
+        if (position !== expr.length || !Number.isFinite(result)) {
+          return NaN;
+        }
+
+        return result;
+
+      } catch (error) {
         return NaN;
       }
     }
 
-function calculate() {
-  const cost = safeEval(costInput.value);
-  const margin = parseFloat(marginInput.value);
-  let priceTWD = parseFloat(priceTWDInput.value);
-  const priceSGD = parseFloat(priceSGDInput.value);
-  const priceMYR = parseFloat(priceMYRInput.value);
-  const rateSGD = parseFloat(rateSGDInput.value);
-  const rateMYR = parseFloat(rateMYRInput.value);
+    // 讀取公式或數字
+    function getValue(input) {
+      return input.value.trim() === ""
+        ? NaN
+        : safeEval(input.value);
+    }
 
-  // 1. 若無台幣售價，優先用 成本 + 毛利率 推算
-  if (!priceTWD && !isNaN(cost) && !isNaN(margin)) {
-    priceTWD = cost / (1 - margin / 100);
-    priceTWDInput.value = priceTWD.toFixed(2);
-  }
+    function hasValue(input) {
+      return input.value.trim() !== "";
+    }
 
-  // 2. 若還沒有台幣售價，嘗試從新幣或馬幣推算
-  if (!priceTWD && !isNaN(priceSGD) && !isNaN(rateSGD)) {
-    priceTWD = priceSGD * rateSGD;
-    priceTWDInput.value = priceTWD.toFixed(2);
-  } else if (!priceTWD && !isNaN(priceMYR) && !isNaN(rateMYR)) {
-    priceTWD = priceMYR * rateMYR;
-    priceTWDInput.value = priceTWD.toFixed(2);
-  }
+    function setValue(input, value) {
+      input.value = Number(value.toFixed(2)).toString();
+    }
 
-  // 3. 有台幣售價後，再推算新幣與馬幣
-  if (priceTWD && !priceSGD && rateSGD) {
-    priceSGDInput.value = (priceTWD / rateSGD).toFixed(2);
-  }
+    function calculate() {
 
-  if (priceTWD && !priceMYR && rateMYR) {
-    priceMYRInput.value = (priceTWD / rateMYR).toFixed(2);
-  }
+      let cost = getValue(costInput);
+      let margin = getValue(marginInput);
 
-  // 4. 推算毛利率
-  if (!isNaN(cost) && priceTWD) {
-    const calculatedMargin = ((priceTWD - cost) / priceTWD) * 100;
-    marginInput.value = calculatedMargin.toFixed(2);
-  }
+      let priceTWD = getValue(priceTWDInput);
+      let priceSGD = getValue(priceSGDInput);
+      let priceMYR = getValue(priceMYRInput);
 
-  // 5. 若只有毛利率與售價，可反推成本
-  if ((isNaN(cost) || cost === 0) && priceTWD && !isNaN(margin)) {
-    const calculatedCost = priceTWD * (1 - margin / 100);
-    costInput.value = calculatedCost.toFixed(2);
-  }
+      const rateSGD = getValue(rateSGDInput);
+      const rateMYR = getValue(rateMYRInput);
 
-  addRecord();
-}
+      // 檢查公式是否正確
+      const inputs = [
+        costInput,
+        marginInput,
+        priceTWDInput,
+        priceSGDInput,
+        priceMYRInput,
+        rateSGDInput,
+        rateMYRInput
+      ];
+
+      for (const input of inputs) {
+        if (hasValue(input) && isNaN(getValue(input))) {
+          alert("公式格式錯誤，請檢查輸入內容：" + input.previousElementSibling?.innerText);
+          return;
+        }
+      }
+
+      // 1. 優先使用成本與毛利率計算台幣售價
+      if (
+        !hasValue(priceTWDInput) &&
+        !isNaN(cost) &&
+        !isNaN(margin)
+      ) {
+        if (margin >= 100) {
+          alert("毛利率必須小於 100%");
+          return;
+        }
+
+        priceTWD = cost / (1 - margin / 100);
+        setValue(priceTWDInput, priceTWD);
+      }
+
+      // 2. 沒有台幣售價時，使用新幣或馬幣換算
+      if (
+        !hasValue(priceTWDInput) &&
+        !isNaN(priceSGD) &&
+        !isNaN(rateSGD)
+      ) {
+        priceTWD = priceSGD * rateSGD;
+        setValue(priceTWDInput, priceTWD);
+
+      } else if (
+        !hasValue(priceTWDInput) &&
+        !isNaN(priceMYR) &&
+        !isNaN(rateMYR)
+      ) {
+        priceTWD = priceMYR * rateMYR;
+        setValue(priceTWDInput, priceTWD);
+      }
+
+      // 重新讀取售價
+      priceTWD = getValue(priceTWDInput);
+      priceSGD = getValue(priceSGDInput);
+      priceMYR = getValue(priceMYRInput);
+
+      // 3. 台幣換算新幣與馬幣
+      if (
+        !isNaN(priceTWD) &&
+        !hasValue(priceSGDInput) &&
+        rateSGD > 0
+      ) {
+        priceSGD = priceTWD / rateSGD;
+        setValue(priceSGDInput, priceSGD);
+      }
+
+      if (
+        !isNaN(priceTWD) &&
+        !hasValue(priceMYRInput) &&
+        rateMYR > 0
+      ) {
+        priceMYR = priceTWD / rateMYR;
+        setValue(priceMYRInput, priceMYR);
+      }
+
+      // 4. 計算毛利率
+      if (
+        !isNaN(cost) &&
+        !isNaN(priceTWD) &&
+        priceTWD !== 0
+      ) {
+        margin = ((priceTWD - cost) / priceTWD) * 100;
+        setValue(marginInput, margin);
+      }
+
+      // 5. 使用毛利率與售價反推成本
+      if (
+        isNaN(cost) &&
+        !isNaN(priceTWD) &&
+        !isNaN(margin)
+      ) {
+        if (margin >= 100) {
+          alert("毛利率必須小於 100%");
+          return;
+        }
+
+        cost = priceTWD * (1 - margin / 100);
+        setValue(costInput, cost);
+      }
+
+      addRecord();
+    }
 
     function clearInputs() {
       costInput.value = "";
@@ -226,11 +439,17 @@ function calculate() {
 
     function addRecord() {
       const item = document.createElement("div");
-      item.innerText = `成本: TWD ${costInput.value}, 毛利率: ${marginInput.value}%, 
-      售價: TWD ${priceTWDInput.value}, SGD ${priceSGDInput.value}, MYR ${priceMYRInput.value}`;
+
+      item.innerText =
+        `成本: TWD ${costInput.value}
+毛利率: ${marginInput.value}%
+售價: TWD ${priceTWDInput.value}
+SGD ${priceSGDInput.value}
+MYR ${priceMYRInput.value}`;
+
       records.prepend(item);
     }
+
   </script>
 </body>
 </html>
-
