@@ -322,20 +322,50 @@ function parseCSTTime(time, source) {
 // 6. 多 API 自動備援
 // ========================================
 
+
 async function getLichunInfo(year) {
 
   const sources = [
     {
-      name: "星辰 API",
-      fetch: () => fetchLichunPrimary(year)
+      name: "GitHub Open Data",
+      fetch: async () => {
+
+        if (year < 2020 || year > 2035) {
+          throw new Error("年份超出資料範圍");
+        }
+
+        const url =
+          "https://raw.githubusercontent.com/" +
+          "smallcolor/east-asian-calendar-open-data/" +
+          "main/data/solar-terms-2020-2035.json";
+
+        const json = await fetchJSON(url);
+
+        const item = json.items.find(
+          x =>
+            Number(x.year) === Number(year) &&
+            x.term_slug === "lichun"
+        );
+
+        if (!item || !item.cst_iso) {
+          throw new Error("找不到立春資料");
+        }
+
+        return parseCSTTime(
+          item.cst_iso,
+          "GitHub Open Data"
+        );
+      }
     },
+
     {
       name: "Koyomi Days",
       fetch: () => fetchLichunBackup1(year)
     },
+
     {
-      name: "GitHub Open Data",
-      fetch: () => fetchLichunBackup2(year)
+      name: "星辰 API",
+      fetch: () => fetchLichunPrimary(year)
     }
   ];
 
@@ -345,38 +375,27 @@ async function getLichunInfo(year) {
 
     try {
 
-      console.log(`正在嘗試：${source.name}`);
+      console.log("嘗試資料來源：" + source.name);
 
       const result = await source.fetch();
 
-      console.log(`立春資料取得成功：${source.name}`);
+      console.log("成功：" + source.name);
 
       return result;
 
     } catch (error) {
 
-      const message =
-        error.name === "AbortError"
-          ? "連線逾時"
-          : error.message;
+      console.error(source.name, error);
 
       errors.push(
-        `${source.name}：${message}`
-      );
-
-      console.warn(
-        `${source.name} 失敗，嘗試下一個來源`,
-        error
+        source.name + "：" + error.message
       );
 
     }
 
   }
 
-  throw new Error(
-    "所有立春資料來源皆無法使用。\n" +
-    errors.join("\n")
-  );
+  throw new Error(errors.join("\n"));
 }
 
 
