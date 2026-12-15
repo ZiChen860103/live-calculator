@@ -158,7 +158,6 @@
 
       <button type="button" id="updateRatesButton" onclick="updateExchangeRates()">更新最新匯率</button>
       <div class="hint" id="rateStatus">目前使用固定匯率；需要時可按「更新最新匯率」。</div>
-      <div class="hint">匯率來源：<a href="https://www.exchangerate-api.com" target="_blank" rel="noopener noreferrer" style="color:#999;">Rates By Exchange Rate API</a>（主要來源；另有備援來源）</div>
 
       <button onclick="calculate()">計算</button>
 
@@ -269,14 +268,14 @@
           fetchCurrencyRate("MYR")
         ]);
 
-        rateSGDInput.value = sgdResult.rate.toFixed(4);
-        rateMYRInput.value = myrResult.rate.toFixed(4);
+        rateSGDInput.value = sgdResult.rate.toFixed(1);
+        rateMYRInput.value = myrResult.rate.toFixed(1);
 
         const dateText = sgdResult.date || myrResult.date;
         const sourceText = [...new Set([sgdResult.source, myrResult.source])].join("、");
 
         rateStatus.textContent =
-          `更新成功｜新幣：${sgdResult.rate.toFixed(4)}、馬幣：${myrResult.rate.toFixed(4)}` +
+          `更新成功｜新幣：${sgdResult.rate.toFixed(1)}、馬幣：${myrResult.rate.toFixed(1)}` +
           (dateText ? `｜資料日期：${dateText}` : "") +
           `｜來源：${sourceText}`;
 
