@@ -1,785 +1,566 @@
-
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>命卦計算器</title>
-
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>直播計算器</title>
   <style>
+    :root {
+      --bg-color: #121212;
+      --text-color: #ffffff;
+      --card-bg: #1e1e1e;
+      --input-bg: #2c2c2c;
+      --accent: #2196F3;
+      --border-color: #333;
+    }
+
     body {
-      font-family: "Microsoft JhengHei", sans-serif;
-      background: linear-gradient(to bottom right, #f0f9ff, #dff2ff);
-      color: #333;
-      padding: 2em;
+      background-color: var(--bg-color);
+      color: var(--text-color);
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      margin: 0;
+      padding: 20px;
       display: flex;
       justify-content: center;
     }
 
     .container {
-      background: white;
-      padding: 2em 3em;
-      border-radius: 12px;
-      box-shadow: 0 10px 20px rgba(0,0,0,0.1);
-      max-width: 400px;
+      max-width: 600px;
       width: 100%;
     }
 
     h1 {
       text-align: center;
-      color: #1e88e5;
+      margin-bottom: 30px;
+      font-size: 28px;
+    }
+
+    .card {
+      background-color: var(--card-bg);
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4);
     }
 
     label {
-      margin-top: 1em;
       display: block;
+      margin-top: 15px;
+      margin-bottom: 5px;
       font-weight: bold;
     }
 
-    input, select {
-      width: 100%;
+    input {
       box-sizing: border-box;
-      padding: 0.5em;
-      margin-top: 0.5em;
-      border: 1px solid #ccc;
+      width: 100%;
+      padding: 12px;
       border-radius: 6px;
-      font-size: 1em;
+      border: 1px solid var(--border-color);
+      background-color: var(--input-bg);
+      color: var(--text-color);
+      font-size: 16px;
+    }
+
+    input:focus {
+      outline: 1px solid var(--accent);
+      border-color: var(--accent);
     }
 
     button {
-      margin-top: 1.5em;
-      padding: 0.6em;
       width: 100%;
-      font-size: 1.1em;
-      background: #1e88e5;
-      color: white;
+      margin-top: 15px;
+      padding: 12px;
+      font-size: 16px;
       border: none;
       border-radius: 6px;
+      background-color: var(--accent);
+      color: white;
       cursor: pointer;
-      transition: background 0.3s ease;
     }
 
     button:hover {
-      background: #1565c0;
+      background-color: #1976d2;
     }
 
     button:disabled {
-      background: #90a4ae;
+      opacity: 0.65;
       cursor: wait;
     }
 
-    /* 立春時間提示：固定位置 */
-    .lichun-info {
-      font-size: 12px;
-      color: #666;
-      margin-top: 6px;
-      margin-bottom: 10px;
-      padding-left: 4px;
-      height: 18px;
-      line-height: 18px;
-      box-sizing: border-box;
+    .button-group {
+      display: flex;
+      gap: 10px;
     }
 
-    .result {
-      margin-top: 0;
-      font-weight: bold;
-      white-space: pre-line;
-      background: #e3f2fd;
-      padding: 1em;
+    .button-group button {
+      flex: 1;
+    }
+
+    .record {
+      margin-top: 30px;
+      padding-top: 20px;
+      border-top: 1px solid var(--border-color);
+    }
+
+    .record div {
+      background: rgba(255, 255, 255, 0.05);
+      padding: 10px;
+      margin-bottom: 8px;
       border-radius: 6px;
-      line-height: 1.8;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
     }
 
-    .data-credit {
-      margin-top: 12px;
-      font-size: 10px;
+    .hint {
       color: #999;
-      text-align: center;
+      font-size: 12px;
+      margin-top: 5px;
     }
 
-    .data-credit a {
-      color: #777;
-    }
+    @media (max-width: 600px) {
+      h1 {
+        font-size: 24px;
+      }
 
+      button {
+        font-size: 15px;
+      }
+    }
   </style>
 </head>
 
 <body>
-
   <div class="container">
+    <h1>直播計算器</h1>
 
-    <h1>命卦計算器</h1>
+    <div class="card">
 
-    <label for="birthday">出生日期：</label>
-    <input type="date" id="birthday" required>
+      <label>成本（台幣）</label>
+      <input id="costTWD" type="text"/>
 
-    <label for="gender">性別：</label>
-    <select id="gender">
-      <option value="male">男性</option>
-      <option value="female">女性</option>
-    </select>
+      <label>毛利率（%）</label>
+      <input id="marginRate" type="text"/>
 
-    <button id="calculateBtn" onclick="calculateMingua()">
-      計算命卦
-    </button>
+      <label>售價（台幣）</label>
+      <input id="priceTWD" type="text"/>
 
-    <!-- 立春時間固定顯示位置 -->
-    <div class="lichun-info" id="lichunInfo"></div>
+      <label>售價（新幣）</label>
+      <input id="priceSGD" type="text"/>
 
-    <div class="result" id="result"></div>
+      <label>售價（馬幣）</label>
+      <input id="priceMYR" type="text"/>
 
-    <div class="data-credit">
-      備援曆法資料：
-      <a href="https://koyomidays.com/" target="_blank">
-        Koyomi Days
-      </a>
-      （CC BY 4.0）
+      <label>新幣換台幣匯率</label>
+      <input id="rateSGD" type="number" value="24" step="0.5" />
+
+      <label>馬幣換台幣匯率</label>
+      <input id="rateMYR" type="number" value="6.5" step="0.5" />
+
+      <button type="button" id="updateRatesButton" onclick="updateExchangeRates()">更新最新匯率</button>
+      <div class="hint" id="rateStatus">目前使用固定匯率；需要時可按「更新最新匯率」。</div>
+
+      <button onclick="calculate()">計算</button>
+
+      <div class="button-group">
+        <button onclick="clearInputs()">清空</button>
+        <button onclick="clearRecords()">清除計算記錄</button>
+      </div>
+
     </div>
 
+    <div class="record" id="records"></div>
   </div>
 
+  <script>
+    const costInput = document.getElementById("costTWD");
+    const marginInput = document.getElementById("marginRate");
+    const priceTWDInput = document.getElementById("priceTWD");
+    const priceSGDInput = document.getElementById("priceSGD");
+    const priceMYRInput = document.getElementById("priceMYR");
+    const rateSGDInput = document.getElementById("rateSGD");
+    const rateMYRInput = document.getElementById("rateMYR");
+    const records = document.getElementById("records");
+    const updateRatesButton = document.getElementById("updateRatesButton");
+    const rateStatus = document.getElementById("rateStatus");
 
-<script>
+    // 開啟網站時一律先使用這組固定匯率，不會自動連線更新。
+    // 使用者只有按下「更新最新匯率」時，才會向線上 API 抓取匯率。
+    const DEFAULT_RATE_SGD = 24;
+    const DEFAULT_RATE_MYR = 6.5;
 
-// ========================================
-// 1. API 通用請求函式
-// ========================================
+    rateSGDInput.value = DEFAULT_RATE_SGD;
+    rateMYRInput.value = DEFAULT_RATE_MYR;
 
-async function fetchJSON(url, timeout = 10000) {
-
-  const controller = new AbortController();
-
-  const timeoutId = setTimeout(
-    () => controller.abort(),
-    timeout
-  );
-
-  try {
-
-    const response = await fetch(url, {
-      method: "GET",
-      cache: "no-store",
-      signal: controller.signal
-    });
-
-    if (!response.ok) {
-      throw new Error(`HTTP ${response.status}`);
-    }
-
-    return await response.json();
-
-  } finally {
-
-    clearTimeout(timeoutId);
-
-  }
-}
-
-
-// ========================================
-// 2. 第一來源：星辰 API
-// ========================================
-
-async function fetchLichunPrimary(year) {
-
-  const url =
-    `https://collect.xmwxxc.com/collect/solar_terms?name=立春&year=${year}`;
-
-  const json = await fetchJSON(url);
-
-  if (
-    json.code !== 1 ||
-    !json.data ||
-    json.data.length === 0
-  ) {
-    throw new Error("沒有取得立春資料");
-  }
-
-  const time = json.data[0].jq_time;
-
-  const match = time.match(
-    /(\d{4})年(\d{1,2})月(\d{1,2})日(\d{1,2})時(\d{1,2})分(\d{1,2})秒/
-  );
-
-  if (!match) {
-    throw new Error("立春時間格式錯誤");
-  }
-
-  const [, y, m, d, h, min, s] = match;
-
-  const date =
-    `${y}-${m.padStart(2, "0")}-${d.padStart(2, "0")}`;
-
-  const displayTime =
-    `${y} 年 ${Number(m)} 月 ${Number(d)} 日 ` +
-    `${h.padStart(2, "0")}:` +
-    `${min.padStart(2, "0")}:` +
-    `${s.padStart(2, "0")}`;
-
-  return {
-    date,
-    displayTime,
-    source: "星辰 API"
-  };
-}
-
-
-// ========================================
-// 3. 第二來源：Koyomi Days API
-// ========================================
-
-async function fetchLichunBackup1(year) {
-
-  const url =
-    `https://koyomidays.com/data/solar-terms-${year}.json`;
-
-  const json = await fetchJSON(url);
-
-  if (!json.items || !Array.isArray(json.items)) {
-    throw new Error("備援資料格式錯誤");
-  }
-
-  const item = json.items.find(
-    x => x.term_slug === "lichun"
-  );
-
-  if (!item || !item.cst_iso) {
-    throw new Error("找不到立春資料");
-  }
-
-  return parseCSTTime(item.cst_iso, "Koyomi Days");
-}
-
-
-// ========================================
-// 4. 第三來源：GitHub Open Data
-// ========================================
-
-async function fetchLichunBackup2(year) {
-
-  // 此資料集涵蓋 2020 至 2035 年
-
-  if (year < 2020 || year > 2035) {
-    throw new Error("GitHub 備援資料不支援此年份");
-  }
-
-  const url =
-    "https://raw.githubusercontent.com/" +
-    "smallcolor/east-asian-calendar-open-data/" +
-    "main/data/solar-terms-2020-2035.json";
-
-  const json = await fetchJSON(url);
-
-  if (!json.items || !Array.isArray(json.items)) {
-    throw new Error("GitHub 資料格式錯誤");
-  }
-
-  const item = json.items.find(
-    x =>
-      Number(x.year) === Number(year) &&
-      x.term_slug === "lichun"
-  );
-
-  if (!item || !item.cst_iso) {
-    throw new Error("找不到立春資料");
-  }
-
-  return parseCSTTime(item.cst_iso, "GitHub Open Data");
-}
-
-
-// ========================================
-// 5. UTC+8 時間解析
-// ========================================
-
-function parseCSTTime(time, source) {
-
-  const match = time.match(
-    /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})/
-  );
-
-  if (!match) {
-    throw new Error("時間格式錯誤");
-  }
-
-  const [, y, m, d, h, min, s] = match;
-
-  const date = `${y}-${m}-${d}`;
-
-  const displayTime =
-    `${y} 年 ${Number(m)} 月 ${Number(d)} 日 ` +
-    `${h}:${min}:${s}`;
-
-  return {
-    date,
-    displayTime,
-    source
-  };
-}
-
-
-// ========================================
-// 6. 多 API 自動備援
-// ========================================
-
-
-async function getLichunInfo(year) {
-
-  const sources = [
-    {
-      name: "GitHub Open Data",
-      fetch: async () => {
-
-        if (year < 2020 || year > 2035) {
-          throw new Error("年份超出資料範圍");
+    // 依序嘗試主要來源與備援來源，避免單一 API 無法連線就更新失敗。
+    async function fetchCurrencyRate(baseCurrency) {
+      const endpoints = [
+        {
+          name: "ExchangeRate-API",
+          url: `https://open.er-api.com/v6/latest/${baseCurrency}`,
+          readRate: data => data?.rates?.TWD,
+          readDate: data => data?.time_last_update_utc
+        },
+        {
+          name: "Currency API（jsDelivr）",
+          url: `https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/${baseCurrency.toLowerCase()}.min.json`,
+          readRate: data => data?.[baseCurrency.toLowerCase()]?.twd,
+          readDate: data => data?.date
+        },
+        {
+          name: "Currency API（備援站）",
+          url: `https://latest.currency-api.pages.dev/v1/currencies/${baseCurrency.toLowerCase()}.min.json`,
+          readRate: data => data?.[baseCurrency.toLowerCase()]?.twd,
+          readDate: data => data?.date
         }
+      ];
 
-        const url =
-          "https://raw.githubusercontent.com/" +
-          "smallcolor/east-asian-calendar-open-data/" +
-          "main/data/solar-terms-2020-2035.json";
+      const errors = [];
 
-        const json = await fetchJSON(url);
+      for (const endpoint of endpoints) {
+        try {
+          const controller = new AbortController();
+          const timeoutId = setTimeout(() => controller.abort(), 10000);
 
-        const item = json.items.find(
-          x =>
-            Number(x.year) === Number(year) &&
-            x.term_slug === "lichun"
-        );
+          let response;
+          try {
+            response = await fetch(endpoint.url, {
+              method: "GET",
+              cache: "no-store",
+              signal: controller.signal
+            });
+          } finally {
+            clearTimeout(timeoutId);
+          }
 
-        if (!item || !item.cst_iso) {
-          throw new Error("找不到立春資料");
+          if (!response.ok) {
+            throw new Error(`HTTP ${response.status}`);
+          }
+
+          const data = await response.json();
+          const rate = Number(endpoint.readRate(data));
+
+          if (!Number.isFinite(rate) || rate <= 0) {
+            throw new Error("回傳資料沒有有效的 TWD 匯率");
+          }
+
+          return {
+            rate,
+            date: endpoint.readDate(data) || "",
+            source: endpoint.name
+          };
+        } catch (error) {
+          errors.push(`${endpoint.name}：${error.name === "AbortError" ? "連線逾時" : error.message}`);
         }
-
-        return parseCSTTime(
-          item.cst_iso,
-          "GitHub Open Data"
-        );
       }
-    },
 
-    {
-      name: "Koyomi Days",
-      fetch: () => fetchLichunBackup1(year)
-    },
-
-    {
-      name: "星辰 API",
-      fetch: () => fetchLichunPrimary(year)
-    }
-  ];
-
-  const errors = [];
-
-  for (const source of sources) {
-
-    try {
-
-      console.log("嘗試資料來源：" + source.name);
-
-      const result = await source.fetch();
-
-      console.log("成功：" + source.name);
-
-      return result;
-
-    } catch (error) {
-
-      console.error(source.name, error);
-
-      errors.push(
-        source.name + "：" + error.message
-      );
-
+      throw new Error(errors.join("；"));
     }
 
-  }
-
-  throw new Error(errors.join("\n"));
-}
-
-
-// ========================================
-// 7. 命卦對照表
-// ========================================
-
-const kuaMap = {
-
-  1: "坎卦",
-  2: "坤卦",
-  3: "震卦",
-  4: "巽卦",
-
-  5: {
-    male: "坤卦",
-    female: "艮卦"
-  },
-
-  6: "乾卦",
-  7: "兌卦",
-  8: "艮卦",
-  9: "離卦"
-
-};
-
-
-// ========================================
-// 8. 吉方對照表
-// ========================================
-
-const directions = {
-
-  坎卦: {
-    生氣: "巽",
-    天醫: "震",
-    延年: "離"
-  },
-
-  坤卦: {
-    生氣: "艮",
-    天醫: "兌",
-    延年: "乾"
-  },
-
-  震卦: {
-    生氣: "離",
-    天醫: "坎",
-    延年: "巽"
-  },
-
-  巽卦: {
-    生氣: "坎",
-    天醫: "離",
-    延年: "震"
-  },
-
-  乾卦: {
-    生氣: "兌",
-    天醫: "艮",
-    延年: "坤"
-  },
-
-  兌卦: {
-    生氣: "乾",
-    天醫: "坤",
-    延年: "艮"
-  },
-
-  艮卦: {
-    生氣: "坤",
-    天醫: "乾",
-    延年: "兌"
-  },
-
-  離卦: {
-    生氣: "震",
-    天醫: "巽",
-    延年: "坎"
-  }
-
-};
-
-
-// ========================================
-// 9. 豐盛卦對照表
-// ========================================
-
-const abundanceMap = {
-
-  震卦: "雷火豐",
-  巽卦: "風雷益",
-  離卦: "火天大有",
-  坎卦: "風天小畜",
-  乾卦: "雷天大壯",
-  坤卦: "地天泰",
-  艮卦: "山天大畜",
-  兌卦: "澤地萃"
-
-};
-
-
-// ========================================
-// 10. 生肖計算
-// ========================================
-
-// 以 0 為猴，1 為雞，依此類推
-
-const zodiacList = [
-  "猴", "雞", "狗", "豬",
-  "鼠", "牛", "虎", "兔",
-  "龍", "蛇", "馬", "羊"
-];
-
-function getZodiac(year) {
-  return zodiacList[((year % 12) + 12) % 12];
-}
-
-
-// ========================================
-// 11. 日柱天干計算
-// ========================================
-
-function getDayStem(dateStr) {
-
-  const stems = [
-    "甲", "乙", "丙", "丁", "戊",
-    "己", "庚", "辛", "壬", "癸"
-  ];
-
-  const [year, month, day] =
-    dateStr.split("-").map(Number);
-
-  const a = Math.floor((14 - month) / 12);
-
-  const y = year + 4800 - a;
-
-  const m = month + 12 * a - 3;
-
-  const jdn =
-    day +
-    Math.floor((153 * m + 2) / 5) +
-    365 * y +
-    Math.floor(y / 4) -
-    Math.floor(y / 100) +
-    Math.floor(y / 400) -
-    32045;
-
-  const stemIndex = (jdn + 9) % 10;
-
-  return stems[stemIndex];
-}
-
-
-// ========================================
-// 12. 命卦計算主程式
-// ========================================
-
-async function calculateMingua() {
-
-  const birthStr =
-    document.getElementById("birthday").value;
-
-  const gender =
-    document.getElementById("gender").value;
-
-  const resultDiv =
-    document.getElementById("result");
-
-  const lichunInfo =
-    document.getElementById("lichunInfo");
-
-  const button =
-    document.getElementById("calculateBtn");
-
-
-  // 檢查出生日期
-
-  if (!birthStr) {
-
-    resultDiv.innerText = "請輸入出生日期";
-
-    lichunInfo.innerText = "";
-
-    return;
-  }
-
-
-  // 開始計算
-
-  button.disabled = true;
-
-  button.innerText = "計算中...";
-
-  resultDiv.innerText = "正在取得立春資料...";
-
-  lichunInfo.innerText = "";
-
-
-  try {
-
-    // ------------------------------
-    // 取得出生年份
-    // ------------------------------
-
-    const birthYear =
-      Number(birthStr.substring(0, 4));
-
-    let year = birthYear;
-
-
-    // ------------------------------
-    // 多 API 自動取得立春資料
-    // ------------------------------
-
-    const lichun =
-      await getLichunInfo(birthYear);
-
-
-    // ------------------------------
-    // 判斷立春年份
-    // ------------------------------
-
-    // 生日在立春之前，命卦與生肖屬前一年
-
-    if (birthStr < lichun.date) {
-      year -= 1;
+    async function updateExchangeRates() {
+      updateRatesButton.disabled = true;
+      updateRatesButton.textContent = "更新中…";
+      rateStatus.textContent = "正在連線取得新幣及馬幣匯率…";
+
+      try {
+        // 兩種幣別都成功才更新，避免只更新其中一個。
+        const [sgdResult, myrResult] = await Promise.all([
+          fetchCurrencyRate("SGD"),
+          fetchCurrencyRate("MYR")
+        ]);
+
+        rateSGDInput.value = sgdResult.rate.toFixed(1);
+        rateMYRInput.value = myrResult.rate.toFixed(1);
+
+        const dateText = sgdResult.date || myrResult.date;
+        const sourceText = [...new Set([sgdResult.source, myrResult.source])].join("、");
+
+        rateStatus.textContent =
+          `更新成功｜新幣：${sgdResult.rate.toFixed(1)}、馬幣：${myrResult.rate.toFixed(1)}` +
+          (dateText ? `｜資料日期：${dateText}` : "") +
+          `｜來源：${sourceText}`;
+
+      } catch (error) {
+        rateStatus.textContent =
+          `更新失敗：所有匯率來源皆無法連線或資料異常。` +
+          `目前匯率維持不變，可繼續手動修改。詳細原因：${error.message}`;
+      } finally {
+        updateRatesButton.disabled = false;
+        updateRatesButton.textContent = "更新最新匯率";
+      }
     }
 
+    // 安全數學公式解析器
+    function safeEval(expression) {
+      if (!expression.trim()) return NaN;
 
-    // ------------------------------
-    // 生肖
-    // ------------------------------
+      const expr = expression.replace(/\s/g, "");
 
-    const zodiac = getZodiac(year);
+      // 只允許數字、小數點、運算符及括號
+      if (!/^[0-9+\-*/().]+$/.test(expr)) {
+        return NaN;
+      }
 
+      let position = 0;
 
-    // ------------------------------
-    // 日柱天干
-    // ------------------------------
+      function parseExpression() {
+        let value = parseTerm();
 
-    const dayStem = getDayStem(birthStr);
+        while (position < expr.length) {
+          const op = expr[position];
 
+          if (op !== "+" && op !== "-") break;
 
-    // ------------------------------
-    // 命卦算法
-    // ------------------------------
+          position++;
+          const right = parseTerm();
 
-    const y = year % 100;
+          value = op === "+"
+            ? value + right
+            : value - right;
+        }
 
-    let remainder;
+        return value;
+      }
 
-    if (year < 2000) {
+      function parseTerm() {
+        let value = parseUnary();
 
-      remainder =
-        gender === "male"
-          ? 100 - y
-          : y + 5;
+        while (position < expr.length) {
+          const op = expr[position];
 
-    } else {
+          if (op !== "*" && op !== "/") break;
 
-      remainder =
-        gender === "male"
-          ? 99 - y
-          : y + 6;
+          position++;
+          const right = parseUnary();
 
+          if (op === "/" && right === 0) {
+            throw new Error("除數不可為 0");
+          }
+
+          value = op === "*"
+            ? value * right
+            : value / right;
+        }
+
+        return value;
+      }
+
+      function parseUnary() {
+        if (expr[position] === "+") {
+          position++;
+          return parseUnary();
+        }
+
+        if (expr[position] === "-") {
+          position++;
+          return -parseUnary();
+        }
+
+        return parsePrimary();
+      }
+
+      function parsePrimary() {
+        if (expr[position] === "(") {
+          position++;
+          const value = parseExpression();
+
+          if (expr[position] !== ")") {
+            throw new Error("括號不完整");
+          }
+
+          position++;
+          return value;
+        }
+
+        const start = position;
+
+        while (
+          position < expr.length &&
+          /[0-9.]/.test(expr[position])
+        ) {
+          position++;
+        }
+
+        if (start === position) {
+          throw new Error("公式格式錯誤");
+        }
+
+        const number = expr.slice(start, position);
+
+        if (!/^(?:\d+\.?\d*|\.\d+)$/.test(number)) {
+          throw new Error("數字格式錯誤");
+        }
+
+        return Number(number);
+      }
+
+      try {
+        const result = parseExpression();
+
+        if (position !== expr.length || !Number.isFinite(result)) {
+          return NaN;
+        }
+
+        return result;
+
+      } catch (error) {
+        return NaN;
+      }
     }
 
-
-    // 對 9 取餘數
-
-    remainder = remainder % 9;
-
-    if (remainder === 0) {
-      remainder = 9;
+    // 讀取公式或數字
+    function getValue(input) {
+      return input.value.trim() === ""
+        ? NaN
+        : safeEval(input.value);
     }
 
-
-    // ------------------------------
-    // 取得命卦
-    // ------------------------------
-
-    const kua =
-      remainder === 5
-        ? kuaMap[5][gender]
-        : kuaMap[remainder];
-
-
-    if (!kua || !directions[kua]) {
-
-      resultDiv.innerText =
-        `無法找到對應的吉方資料（命卦：${remainder}）。`;
-
-      return;
+    function hasValue(input) {
+      return input.value.trim() !== "";
     }
 
-
-    // ------------------------------
-    // 東四命 / 西四命
-    // ------------------------------
-
-    const eastGroup = [
-      "坎卦", "離卦", "震卦", "巽卦"
-    ];
-
-    const westGroup = [
-      "乾卦", "坤卦", "艮卦", "兌卦"
-    ];
-
-    let group = "";
-
-    if (eastGroup.includes(kua)) {
-
-      group = "東四命";
-
-    } else if (westGroup.includes(kua)) {
-
-      group = "西四命";
-
+    function setValue(input, value) {
+      input.value = Number(value.toFixed(2)).toString();
     }
 
+    function calculate() {
 
-    // ------------------------------
-    // 吉方及豐盛卦
-    // ------------------------------
+      let cost = getValue(costInput);
+      let margin = getValue(marginInput);
 
-    const dir = directions[kua];
+      let priceTWD = getValue(priceTWDInput);
+      let priceSGD = getValue(priceSGDInput);
+      let priceMYR = getValue(priceMYRInput);
 
-    const abundance = abundanceMap[kua];
+      const rateSGD = getValue(rateSGDInput);
+      const rateMYR = getValue(rateMYRInput);
 
+      // 檢查公式是否正確
+      const inputs = [
+        costInput,
+        marginInput,
+        priceTWDInput,
+        priceSGDInput,
+        priceMYRInput,
+        rateSGDInput,
+        rateMYRInput
+      ];
 
-    // ------------------------------
-    // 立春時間顯示
-    // ------------------------------
+      for (const input of inputs) {
+        if (hasValue(input) && isNaN(getValue(input))) {
+          alert("公式格式錯誤，請檢查輸入內容：" + input.previousElementSibling?.innerText);
+          return;
+        }
+      }
 
-    if (birthStr === lichun.date) {
+      // 1. 優先使用成本與毛利率計算台幣售價
+      if (
+        !hasValue(priceTWDInput) &&
+        !isNaN(cost) &&
+        !isNaN(margin)
+      ) {
+        if (margin >= 100) {
+          alert("毛利率必須小於 100%");
+          return;
+        }
 
-      lichunInfo.innerText =
-        `立春時間：${lichun.displayTime}`;
+        priceTWD = cost / (1 - margin / 100);
+        setValue(priceTWDInput, priceTWD);
+      }
 
-    } else {
+      // 2. 沒有台幣售價時，使用新幣或馬幣換算
+      if (
+        !hasValue(priceTWDInput) &&
+        !isNaN(priceSGD) &&
+        !isNaN(rateSGD)
+      ) {
+        priceTWD = priceSGD * rateSGD;
+        setValue(priceTWDInput, priceTWD);
 
-      // 非立春當天保持空白
-      // 固定保留提示區高度
+      } else if (
+        !hasValue(priceTWDInput) &&
+        !isNaN(priceMYR) &&
+        !isNaN(rateMYR)
+      ) {
+        priceTWD = priceMYR * rateMYR;
+        setValue(priceTWDInput, priceTWD);
+      }
 
-      lichunInfo.innerText = "";
+      // 重新讀取售價
+      priceTWD = getValue(priceTWDInput);
+      priceSGD = getValue(priceSGDInput);
+      priceMYR = getValue(priceMYRInput);
 
+      // 3. 台幣換算新幣與馬幣
+      if (
+        !isNaN(priceTWD) &&
+        !hasValue(priceSGDInput) &&
+        rateSGD > 0
+      ) {
+        priceSGD = priceTWD / rateSGD;
+        setValue(priceSGDInput, priceSGD);
+      }
+
+      if (
+        !isNaN(priceTWD) &&
+        !hasValue(priceMYRInput) &&
+        rateMYR > 0
+      ) {
+        priceMYR = priceTWD / rateMYR;
+        setValue(priceMYRInput, priceMYR);
+      }
+
+      // 4. 計算毛利率
+      if (
+        !isNaN(cost) &&
+        !isNaN(priceTWD) &&
+        priceTWD !== 0
+      ) {
+        margin = ((priceTWD - cost) / priceTWD) * 100;
+        setValue(marginInput, margin);
+      }
+
+      // 5. 使用毛利率與售價反推成本
+      if (
+        isNaN(cost) &&
+        !isNaN(priceTWD) &&
+        !isNaN(margin)
+      ) {
+        if (margin >= 100) {
+          alert("毛利率必須小於 100%");
+          return;
+        }
+
+        cost = priceTWD * (1 - margin / 100);
+        setValue(costInput, cost);
+      }
+
+      addRecord();
     }
 
+    function clearInputs() {
+      costInput.value = "";
+      marginInput.value = "";
+      priceTWDInput.value = "";
+      priceSGDInput.value = "";
+      priceMYRInput.value = "";
+    }
 
-    // ------------------------------
-    // 顯示計算結果
-    // ------------------------------
+    function clearRecords() {
+      records.innerHTML = "";
+    }
 
-    resultDiv.innerText =
-      `生肖：${zodiac}
-日柱天干：${dayStem}
-命卦：${group}-${kua}
-豐盛卦：${abundance}
-天醫：${dir.天醫}
-生氣：${dir.生氣}
-延年：${dir.延年}`;
+    function addRecord() {
+      const item = document.createElement("div");
 
+      item.innerText =
+        `成本: TWD ${costInput.value}
+毛利率: ${marginInput.value}%
+售價: TWD ${priceTWDInput.value}
+SGD ${priceSGDInput.value}
+MYR ${priceMYRInput.value}`;
 
-  } catch (error) {
+      records.prepend(item);
+    }
 
-    resultDiv.innerText =
-      `計算失敗：${error.message}\n請稍後再試。`;
-
-    lichunInfo.innerText = "";
-
-    console.error(error);
-
-  } finally {
-
-    button.disabled = false;
-
-    button.innerText = "計算命卦";
-
-  }
-
-}
-
-</script>
-
+  </script>
 </body>
 </html>
