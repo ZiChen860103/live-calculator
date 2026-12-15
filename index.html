@@ -82,6 +82,11 @@
       background-color: #1976d2;
     }
 
+    button:disabled {
+      opacity: 0.65;
+      cursor: wait;
+    }
+
     .button-group {
       display: flex;
       gap: 10px;
@@ -149,7 +154,11 @@
       <input id="rateSGD" type="number" value="24" />
 
       <label>馬幣換台幣匯率</label>
-      <input id="rateMYR" type="number" value="6.5" />
+      <input id="rateMYR" type="number" value="6.5" step="0.0001" />
+
+      <button type="button" id="updateRatesButton" onclick="updateExchangeRates()">更新最新匯率</button>
+      <div class="hint" id="rateStatus">目前使用固定匯率；需要時可按「更新最新匯率」。</div>
+      <div class="hint">匯率來源：<a href="https://www.exchangerate-api.com" target="_blank" rel="noopener noreferrer" style="color:#999;">Rates By Exchange Rate API</a>（主要來源；另有備援來源）</div>
 
       <button onclick="calculate()">計算</button>
 
@@ -172,6 +181,114 @@
     const rateSGDInput = document.getElementById("rateSGD");
     const rateMYRInput = document.getElementById("rateMYR");
     const records = document.getElementById("records");
+    const updateRatesButton = document.getElementById("updateRatesButton");
+    const rateStatus = document.getElementById("rateStatus");
+
+    // 開啟網站時一律先使用這組固定匯率，不會自動連線更新。
+    // 使用者只有按下「更新最新匯率」時，才會向線上 API 抓取匯率。
+    const DEFAULT_RATE_SGD = 24;
+    const DEFAULT_RATE_MYR = 6.5;
+
+    rateSGDInput.value = DEFAULT_RATE_SGD;
+    rateMYRInput.value = DEFAULT_RATE_MYR;
+
+    // 依序嘗試主要來源與備援來源，避免單一 API 無法連線就更新失敗。
+    async function fetchCurrencyRate(baseCurrency) {
+      const endpoints = [
+        {
+          name: "ExchangeRate-API",
+          url: `https://open.er-api.com/v6/latest/${baseCurrency}`,
+          readRate: data => data?.rates?.TWD,
+          readDate: data => data?.time_last_update_utc
+        },
+        {
+          name: "Currency API（jsDelivr）",
+          url: `https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/${baseCurrency.toLowerCase()}.min.json`,
+          readRate: data => data?.[baseCurrency.toLowerCase()]?.twd,
+          readDate: data => data?.date
+        },
+        {
+          name: "Currency API（備援站）",
+          url: `https://latest.currency-api.pages.dev/v1/currencies/${baseCurrency.toLowerCase()}.min.json`,
+          readRate: data => data?.[baseCurrency.toLowerCase()]?.twd,
+          readDate: data => data?.date
+        }
+      ];
+
+      const errors = [];
+
+      for (const endpoint of endpoints) {
+        try {
+          const controller = new AbortController();
+          const timeoutId = setTimeout(() => controller.abort(), 10000);
+
+          let response;
+          try {
+            response = await fetch(endpoint.url, {
+              method: "GET",
+              cache: "no-store",
+              signal: controller.signal
+            });
+          } finally {
+            clearTimeout(timeoutId);
+          }
+
+          if (!response.ok) {
+            throw new Error(`HTTP ${response.status}`);
+          }
+
+          const data = await response.json();
+          const rate = Number(endpoint.readRate(data));
+
+          if (!Number.isFinite(rate) || rate <= 0) {
+            throw new Error("回傳資料沒有有效的 TWD 匯率");
+          }
+
+          return {
+            rate,
+            date: endpoint.readDate(data) || "",
+            source: endpoint.name
+          };
+        } catch (error) {
+          errors.push(`${endpoint.name}：${error.name === "AbortError" ? "連線逾時" : error.message}`);
+        }
+      }
+
+      throw new Error(errors.join("；"));
+    }
+
+    async function updateExchangeRates() {
+      updateRatesButton.disabled = true;
+      updateRatesButton.textContent = "更新中…";
+      rateStatus.textContent = "正在連線取得新幣及馬幣匯率…";
+
+      try {
+        // 兩種幣別都成功才更新，避免只更新其中一個。
+        const [sgdResult, myrResult] = await Promise.all([
+          fetchCurrencyRate("SGD"),
+          fetchCurrencyRate("MYR")
+        ]);
+
+        rateSGDInput.value = sgdResult.rate.toFixed(4);
+        rateMYRInput.value = myrResult.rate.toFixed(4);
+
+        const dateText = sgdResult.date || myrResult.date;
+        const sourceText = [...new Set([sgdResult.source, myrResult.source])].join("、");
+
+        rateStatus.textContent =
+          `更新成功｜新幣：${sgdResult.rate.toFixed(4)}、馬幣：${myrResult.rate.toFixed(4)}` +
+          (dateText ? `｜資料日期：${dateText}` : "") +
+          `｜來源：${sourceText}`;
+
+      } catch (error) {
+        rateStatus.textContent =
+          `更新失敗：所有匯率來源皆無法連線或資料異常。` +
+          `目前匯率維持不變，可繼續手動修改。詳細原因：${error.message}`;
+      } finally {
+        updateRatesButton.disabled = false;
+        updateRatesButton.textContent = "更新最新匯率";
+      }
+    }
 
     // 安全數學公式解析器
     function safeEval(expression) {
