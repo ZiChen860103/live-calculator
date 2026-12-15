@@ -151,10 +151,10 @@
       <input id="priceMYR" type="text"/>
 
       <label>新幣換台幣匯率</label>
-      <input id="rateSGD" type="number" value="24" />
+      <input id="rateSGD" type="number" value="24" step="0.5" />
 
       <label>馬幣換台幣匯率</label>
-      <input id="rateMYR" type="number" value="6.5" />
+      <input id="rateMYR" type="number" value="6.5" step="0.5" />
 
       <button type="button" id="updateRatesButton" onclick="updateExchangeRates()">更新最新匯率</button>
       <div class="hint" id="rateStatus">目前使用固定匯率；需要時可按「更新最新匯率」。</div>
